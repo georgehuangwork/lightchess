@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Chess - Play vs AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="openings.js?v=6"></script>
+<script src="games.js?v=6"></script>
+<link rel="stylesheet" href="styles.css?v=7" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M9 21l1-4M15 21l-1-4M7 17h10M6 13c0-2 1-3 2-4l-1-3h3l1 2 1-2h3l-1 3c1 1 2 2 2 4z"/></svg>
+        </div>
+        <div>
+          <div class="brand-title">Chess</div>
+          <div class="brand-sub">Play vs Stockfish</div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="lang-seg" role="group" aria-label="语言">
+          <button type="button" class="active" title="中文">中</button>
+          <button type="button" onclick="location.href='en/'" title="English">EN</button>
+          <button type="button" onclick="location.href='ar/'" title="العربية">ع</button>
+        </div>
+        <button class="btn btn-ghost" id="btn-flip" title="翻转棋盘">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        </button>
+        <button class="btn btn-ghost" id="btn-undo" title="悔棋">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- Left: Opponent panel + Board + Player panel -->
+      <section class="board-column">
+        <div class="player-card" id="player-top">
+          <div class="avatar ai">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+          </div>
+          <div class="player-info">
+            <div class="player-name">Stockfish <span class="rating" id="ai-rating">~1500</span></div>
+            <div class="captured" id="captured-top"></div>
+          </div>
+          <div class="clock" id="clock-top">∞</div>
+        </div>
+
+        <div class="board-wrap">
+          <div class="board" id="board"></div>
+          <div class="board-overlay" id="overlay"></div>
+          <div class="promotion-modal" id="promotion-modal" hidden>
+            <div class="promotion-inner">
+              <div class="promotion-title">选择升变棋子</div>
+              <div class="promotion-pieces" id="promotion-pieces"></div>
+            </div>
+          </div>
+          <div class="game-over" id="game-over" hidden>
+            <div class="game-over-card">
+              <div class="game-over-title" id="game-over-title">游戏结束</div>
+              <div class="game-over-sub" id="game-over-sub"></div>
+              <button class="btn btn-primary" id="game-over-new">再来一局</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="player-card" id="player-bottom">
+          <div class="avatar you">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="player-info">
+            <div class="player-name">You</div>
+            <div class="captured" id="captured-bottom"></div>
+          </div>
+          <div class="clock" id="clock-bottom">∞</div>
+        </div>
+      </section>
+
+      <!-- Right: Controls & history -->
+      <aside class="side">
+        <div class="card">
+          <div class="card-title">新对局</div>
+          <div class="row">
+            <label class="row-label">执子</label>
+            <div class="seg" id="seg-color">
+              <button data-val="w" class="active">白方</button>
+              <button data-val="b">黑方</button>
+              <button data-val="r">随机</button>
+            </div>
+          </div>
+          <div class="row">
+            <label class="row-label">难度 <span class="muted" id="level-label">5 / 20</span></label>
+            <input id="level" type="range" min="0" max="20" value="5" />
+          </div>
+          <div class="row row-buttons">
+            <button class="btn btn-primary btn-block" id="btn-new">开始新对局</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>对局状态</span>
+            <span class="badge" id="turn-badge">白方走子</span>
+          </div>
+          <div class="opening-line">
+            <span class="muted">开局：</span>
+            <span id="opening-name">—</span>
+          </div>
+          <div class="status-grid">
+            <div><div class="muted">局面评估</div><div class="value" id="eval">0.0</div></div>
+            <div><div class="muted">回合</div><div class="value" id="move-num">1</div></div>
+          </div>
+          <div class="eval-bar"><div class="eval-fill" id="eval-fill" style="height:50%"></div></div>
+        </div>
+
+        <div class="card card-history">
+          <div class="card-title">棋谱</div>
+          <div class="moves" id="moves"></div>
+        </div>
+
+        <div class="card" id="library-card">
+          <div class="card-title">
+            <span>大师对局库</span>
+            <span class="badge" id="library-count">0</span>
+          </div>
+          <div class="row">
+            <select id="game-select" class="select">
+              <option value="">— 选择对局 —</option>
+            </select>
+          </div>
+          <div class="row row-buttons grid-2">
+            <button class="btn btn-primary" id="btn-load-game">查看对局</button>
+            <button class="btn btn-ghost" id="btn-exit-review" disabled>退出查看</button>
+          </div>
+          <div id="review-panel" hidden>
+            <div class="game-meta" id="game-meta"></div>
+            <div class="game-note" id="game-note"></div>
+            <div class="nav-controls">
+              <button class="btn btn-ghost" id="nav-start" title="开始">⏮</button>
+              <button class="btn btn-ghost" id="nav-prev" title="上一步">◀</button>
+              <span class="nav-pos" id="nav-pos">0 / 0</span>
+              <button class="btn btn-ghost" id="nav-next" title="下一步">▶</button>
+              <button class="btn btn-ghost" id="nav-end" title="末尾">⏭</button>
+            </div>
+            <button class="btn btn-primary btn-block" id="btn-play-from" style="margin-top:8px">从此局面对战 AI</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">操作</div>
+          <div class="row row-buttons grid-2">
+            <button class="btn btn-ghost" id="btn-hint">💡 大师提示</button>
+            <button class="btn btn-ghost" id="btn-resign">认输</button>
+          </div>
+          <div class="row" style="margin-top:8px">
+            <label class="switch-row">
+              <input type="checkbox" id="beginner-toggle">
+              <span class="switch-slider"></span>
+              <span class="switch-text">新手引导模式 <span class="muted">（每步自动给出大师建议）</span></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card hint-card" id="hint-card" hidden>
+          <div class="card-title">
+            <span>💡 大师建议</span>
+            <button class="btn-close" id="btn-close-hint" title="关闭">×</button>
+          </div>
+          <div class="hint-move-row">
+            <div class="hint-move" id="hint-move">—</div>
+            <div class="hint-credit" id="hint-credit">—</div>
+          </div>
+          <div class="hint-source" id="hint-source">—</div>
+          <div class="hint-explain" id="hint-explain">—</div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <span>Powered by chess.js + Stockfish 16 (WASM)</span>
+    </footer>
+  </div>
+
+  <script src="app.js?v=6"></script>
+</body>
+</html>
